@@ -1,0 +1,2193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2563EB">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ATS Resume">
+<title>ATS Resume - CV Generator</title>
+<link rel="manifest" id="manifest-link">
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+
+<!-- jsPDF CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- 
+  ╔══════════════════════════════════════════════════╗
+  ║  PWA SINGLE FILE TRICK                          ║
+  ║  Script ini mendeteksi ?sw=1 query param        ║
+  ║  Jika ada → kirim SW code sebagai JS response  ║
+  ║  Jika tidak → render app normal                ║
+  ║  Sehingga SW bisa register dari same-origin    ║
+  ╚══════════════════════════════════════════════════╝
+-->
+<script>
+// ── SW SELF-REGISTRATION TRICK ──
+// File HTML ini sekaligus berfungsi sebagai sw.js
+// Caranya: register SW dengan URL yang sama tapi dengan query ?sw=1
+// SW intercept fetch ke ?sw=1 dan kembalikan kode SW sebagai response
+// Tapi yang paling reliable untuk GitHub Pages: daftarkan SW dari URL asli
+
+(function() {
+  // Kode SW yang akan dijalankan sebagai Service Worker
+  const SW_CODE = `
+const CACHE_NAME = 'ats-resume-v4';
+const MANIFEST_URL = 'manifest.json';
+
+// Manifest yang di-serve oleh SW
+let manifestData = {
+  name: 'ATS Resume',
+  short_name: 'ATS Resume',
+  description: 'Buat CV ATS profesional, download PDF instan',
+  start_url: './',
+  scope: './',
+  display: 'standalone',
+  orientation: 'portrait-primary',
+  theme_color: '#2563EB',
+  background_color: '#F1F5F9',
+  lang: 'id',
+  icons: [
+    {
+      src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%232563EB'/%3E%3Crect x='136' y='112' width='240' height='288' rx='18' fill='white'/%3E%3Crect x='164' y='160' width='116' height='14' rx='7' fill='%232563EB'/%3E%3Crect x='164' y='192' width='184' height='8' rx='4' fill='%23CBD5E1'/%3E%3Crect x='164' y='208' width='148' height='8' rx='4' fill='%23CBD5E1'/%3E%3Crect x='164' y='240' width='184' height='8' rx='4' fill='%2393C5FD'/%3E%3Crect x='164' y='256' width='164' height='7' rx='3' fill='%23CBD5E1'/%3E%3Crect x='164' y='314' width='184' height='8' rx='4' fill='%2393C5FD'/%3E%3Crect x='164' y='330' width='148' height='7' rx='3' fill='%23CBD5E1'/%3E%3C/svg%3E",
+      sizes: "512x512",
+      type: "image/svg+xml",
+      purpose: "any maskable"
+    }
+  ]
+};
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'UPDATE_MANIFEST') {
+    manifestData = e.data.manifest;
+  }
+});
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then(cache => {
+      return cache.addAll(['./']);
+    }).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+
+  // Serve manifest.json dari memory SW
+  if (url.pathname === '/manifest.json' || url.pathname.endsWith('/manifest.json')) {
+    e.respondWith(new Response(JSON.stringify(manifestData), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/manifest+json',
+        'Cache-Control': 'no-cache'
+      }
+    }));
+    return;
+  }
+
+  // Network first, fallback to cache
+  e.respondWith(
+    fetch(e.request)
+      .then(res => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});
+`;
+
+  // Register SW menggunakan Blob URL dengan scope yang benar
+  // Ini works di GitHub Pages karena SW bisa di-register dengan any scope
+  // selama ada header Service-Worker-Allowed (GitHub Pages mengizinkan ini)
+  if ('serviceWorker' in navigator) {
+    window.__swCode = SW_CODE;
+  }
+})();
+</script>
+
+<style>
+:root {
+  --primary: #2563EB;
+  --primary-light: #EFF6FF;
+  --primary-dark: #1D4ED8;
+  --accent: #0EA5E9;
+  --danger: #EF4444;
+  --success: #10B981;
+  --bg: #F1F5F9;
+  --surface: #FFFFFF;
+  --surface2: #F8FAFC;
+  --border: #E2E8F0;
+  --text: #0F172A;
+  --text-muted: #64748B;
+  --text-light: #94A3B8;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 32px rgba(37,99,235,0.12);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --nav-h: 68px;
+  --font: 'Plus Jakarta Sans', sans-serif;
+  --font-serif: 'Lora', serif;
+}
+
+[data-theme="dark"] {
+  --bg: #0D1117;
+  --surface: #161B22;
+  --surface2: #1C2128;
+  --border: #30363D;
+  --text: #E6EDF3;
+  --text-muted: #8B949E;
+  --text-light: #656D76;
+  --shadow: 0 2px 12px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.4);
+  --primary-light: #1a2744;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background 0.3s, color 0.3s;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 0; }
+
+/* LAYOUT */
+.app { max-width: 430px; margin: 0 auto; min-height: 100vh; position: relative; background: var(--bg); }
+
+.page { display: none; flex-direction: column; min-height: 100vh; padding-bottom: var(--nav-h); animation: fadeUp 0.3s ease; }
+.page.active { display: flex; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* HEADER */
+.header {
+  background: var(--surface);
+  padding: 14px 20px 14px;
+  position: sticky; top: 0; z-index: 50;
+  border-bottom: 1px solid var(--border);
+}
+.header-brand {
+  display: flex; align-items: center; gap: 10px;
+}
+.header-logo {
+  width: 40px; height: 40px;
+  background: var(--primary);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.header-logo svg { width: 22px; height: 22px; }
+.header-text h1 { font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: -0.3px; }
+.header-text p { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; font-weight: 500; }
+
+/* TABS */
+.tab-row {
+  display: flex; gap: 8px;
+  padding: 12px 20px 4px;
+  overflow-x: auto;
+}
+.tab-btn {
+  flex-shrink: 0;
+  padding: 7px 16px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font);
+}
+.tab-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+/* CONTENT */
+.content { flex: 1; padding: 16px 20px; overflow-y: auto; }
+
+/* CARDS */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 14px;
+}
+
+/* TEMPLATE GRID */
+.template-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.template-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 14px 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 2px solid transparent;
+  text-align: center;
+}
+.template-card:hover, .template-card.selected {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+.template-preview {
+  width: 100%; aspect-ratio: 3/4;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: #f8f9fa;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Mini CV Preview Styles */
+.mini-cv {
+  width: 100%; height: 100%;
+  padding: 8px;
+  font-size: 3.5px;
+  line-height: 1.3;
+  text-align: left;
+  overflow: hidden;
+}
+
+.mini-cv.minimal { background: #fff; color: #222; font-family: sans-serif; }
+.mini-cv.minimal .mini-name { font-size: 6px; font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 2px; margin-bottom: 3px; }
+.mini-cv.minimal .mini-section { margin-bottom: 3px; }
+.mini-cv.minimal .mini-section-title { font-size: 4.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 1px; }
+.mini-cv.minimal .mini-line { height: 1.5px; background: #ddd; margin: 1px 0; border-radius: 1px; }
+
+.mini-cv.corporate { background: #fff; }
+.mini-cv.corporate .mini-header { background: #1e3a5f; color: #fff; padding: 4px; margin: -8px -8px 4px; }
+.mini-cv.corporate .mini-name { font-size: 6px; font-weight: bold; }
+.mini-cv.corporate .mini-section-title { font-size: 4.5px; font-weight: bold; color: #1e3a5f; border-left: 2px solid #1e3a5f; padding-left: 2px; margin-bottom: 1.5px; }
+.mini-cv.corporate .mini-line { height: 1.5px; background: #e0e0e0; margin: 1px 0; border-radius: 1px; }
+
+.mini-cv.modern { background: #fff; display: flex; gap: 4px; }
+.mini-cv.modern .mini-left { width: 35%; background: #2563eb; padding: 4px; }
+.mini-cv.modern .mini-right { flex: 1; padding: 4px; }
+.mini-cv.modern .mini-name { font-size: 5px; font-weight: bold; color: #fff; margin-bottom: 3px; }
+.mini-cv.modern .mini-label { font-size: 3px; color: #bfdbfe; margin-bottom: 1px; }
+.mini-cv.modern .mini-line-w { height: 1.5px; background: rgba(255,255,255,0.3); margin: 1.5px 0; border-radius: 1px; }
+.mini-cv.modern .mini-section-title { font-size: 4.5px; font-weight: bold; color: #2563eb; border-bottom: 1px solid #2563eb; margin-bottom: 1.5px; }
+.mini-cv.modern .mini-line { height: 1.5px; background: #e0e0e0; margin: 1px 0; border-radius: 1px; }
+
+.mini-cv.elegant { background: #faf9f6; font-family: Georgia, serif; }
+.mini-cv.elegant .mini-name { font-size: 7px; font-weight: bold; text-align: center; color: #1a1a1a; border-top: 1px solid #c8a96e; border-bottom: 1px solid #c8a96e; padding: 2px 0; margin-bottom: 3px; }
+.mini-cv.elegant .mini-section-title { font-size: 4.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #8b6914; margin-bottom: 1.5px; }
+.mini-cv.elegant .mini-line { height: 1.5px; background: #e8e0d0; margin: 1px 0; border-radius: 1px; }
+
+.template-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.template-tag { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+
+.btn-generate {
+  display: flex; width: 100%; align-items: center; justify-content: center; gap: 6px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 13px; font-weight: 700;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: all 0.2s;
+  font-family: var(--font);
+}
+.btn-generate:hover { background: var(--primary-dark); transform: translateY(-1px); }
+.btn-generate:active { transform: translateY(0); }
+
+/* FORM */
+.form-group { margin-bottom: 16px; }
+.form-label {
+  font-size: 13px; font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.form-input, .form-textarea, .form-select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  background: var(--surface2);
+  color: var(--text);
+  outline: none;
+  transition: all 0.2s;
+  font-family: var(--font);
+}
+.form-input:focus, .form-textarea:focus {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+}
+.form-textarea { resize: vertical; min-height: 80px; }
+
+.save-badge {
+  font-size: 11px; color: var(--success); font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.save-badge.show { opacity: 1; }
+
+/* DYNAMIC ITEMS */
+.dynamic-items { display: flex; flex-direction: column; gap: 10px; }
+.dynamic-item {
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  position: relative;
+}
+.dynamic-item-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.dynamic-item-title { font-size: 13px; font-weight: 700; color: var(--primary); }
+.btn-remove-item {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #FEE2E2;
+  color: var(--danger);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.btn-remove-item:hover { background: var(--danger); color: #fff; }
+
+.btn-add-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px; font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+  transition: all 0.2s;
+  font-family: var(--font);
+  justify-content: center;
+}
+.btn-add-item:hover { border-color: var(--primary); background: var(--primary-light); }
+
+/* SKILL TAGS */
+.skill-input-row { display: flex; gap: 8px; }
+.skill-input-row .form-input { flex: 1; }
+.btn-add-skill {
+  padding: 12px 16px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--font);
+}
+.skill-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.skill-tag {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  background: var(--primary-light);
+  color: var(--primary);
+  border-radius: 20px;
+  font-size: 12px; font-weight: 600;
+}
+.skill-tag button {
+  background: none; border: none;
+  color: var(--primary); cursor: pointer;
+  font-size: 14px; line-height: 1;
+  padding: 0;
+}
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px;
+  height: var(--nav-h);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 100;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.nav-item {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(.4,0,.2,1);
+  color: var(--text-light);
+  position: relative;
+  border: none; background: none;
+  font-family: var(--font);
+  padding: 0 8px;
+}
+.nav-item.active { color: var(--primary); }
+.nav-item .nav-icon {
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.25s cubic-bezier(.4,0,.2,1);
+  position: relative;
+  color: inherit;
+}
+.nav-item.active .nav-icon { transform: scale(1.1); }
+.nav-item .nav-icon svg { 
+  width: 24px; height: 24px; 
+  display: block;
+}
+.nav-item .nav-icon svg .nav-fill {
+  fill: #94A3B8;
+  transition: fill 0.2s;
+}
+.nav-item.active .nav-icon svg .nav-fill {
+  fill: #2563EB;
+}
+[data-theme="dark"] .nav-item .nav-icon svg .nav-fill {
+  fill: #656D76;
+}
+[data-theme="dark"] .nav-item.active .nav-icon svg .nav-fill {
+  fill: #2563EB;
+}
+.nav-item .nav-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1px; transition: color 0.2s; }
+.nav-item.active .nav-label { color: var(--primary); }
+
+/* Active indicator dot */
+.nav-item.active::before {
+  content: '';
+  position: absolute; bottom: 4px;
+  width: 4px; height: 4px;
+  background: var(--primary);
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+/* Active top bar */
+.nav-item.active::after {
+  content: '';
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 28px; height: 3px;
+  background: var(--primary);
+  border-radius: 0 0 4px 4px;
+}
+
+/* SETTINGS */
+.setting-section { margin-bottom: 20px; }
+.setting-section-title {
+  font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 1px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+.setting-item {
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+  box-shadow: var(--shadow);
+}
+.setting-item-left { display: flex; align-items: center; gap: 12px; }
+.setting-item-icon { font-size: 20px; }
+.setting-item-text { }
+.setting-item-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.setting-item-desc { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+/* TOGGLE */
+.toggle {
+  width: 48px; height: 26px;
+  background: var(--border);
+  border-radius: 13px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.3s;
+  border: none;
+  flex-shrink: 0;
+}
+.toggle.on { background: var(--primary); }
+.toggle::after {
+  content: '';
+  position: absolute; top: 3px; left: 3px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.3s;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+.toggle.on::after { transform: translateX(22px); }
+
+/* BUTTONS */
+.btn {
+  display: block; width: 100%;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-size: 15px; font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font);
+  text-align: center;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-outline {
+  background: transparent; color: var(--primary);
+  border: 2px solid var(--primary);
+}
+
+/* MODAL */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 200;
+  display: none; align-items: flex-end; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  padding: 24px 20px 32px;
+  width: 100%; max-width: 430px;
+  animation: slideUp 0.3s ease;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.modal-handle {
+  width: 40px; height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+.modal-title { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+.modal-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
+
+/* ICON UPLOAD */
+.icon-upload-area {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 14px;
+}
+.icon-upload-area:hover { border-color: var(--primary); background: var(--primary-light); }
+.icon-upload-area img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; margin: 0 auto 8px; display: block; }
+.icon-upload-area p { font-size: 13px; color: var(--text-muted); }
+
+/* TOAST */
+.toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 13px; font-weight: 600;
+  z-index: 300;
+  opacity: 0;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; }
+
+/* PROFILE SECTION HEADER */
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px 8px;
+}
+.section-header h2 { font-size: 20px; font-weight: 800; color: var(--text); }
+
+/* HERO */
+.home-hero {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  margin: 0;
+  padding: 20px;
+  color: #fff;
+}
+.home-hero h2 { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+.home-hero p { font-size: 13px; opacity: 0.85; }
+.home-hero .hero-tags { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.home-hero .hero-tag {
+  background: rgba(255,255,255,0.2);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 11px; font-weight: 700;
+}
+
+/* Empty state */
+.empty-profile-notice {
+  background: #FFF7ED;
+  border: 1.5px solid #FED7AA;
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  margin: 16px 20px;
+  font-size: 13px; color: #92400E;
+  display: flex; align-items: center; gap: 10px;
+}
+.empty-profile-notice.dark-notice {
+  background: #1C1410; border-color: #7C4A15; color: #FCD34D;
+}
+
+/* PROFILE PAGE TITLE */
+.page-title {
+  font-size: 24px; font-weight: 800; color: var(--text);
+  padding: 20px 20px 4px;
+}
+.page-subtitle { font-size: 13px; color: var(--text-muted); padding: 0 20px 16px; }
+
+/* BACK BUTTON */
+.back-btn {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--primary); font-size: 14px; font-weight: 700;
+  cursor: pointer; padding: 4px 0;
+  background: none; border: none; font-family: var(--font);
+}
+
+/* RESPONSIVE adjustments */
+@media (max-width: 380px) {
+  .template-grid { grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px; }
+}
+
+/* PRINT / PDF Hidden */
+.pdf-only { display: none; }
+
+/* Loading spinner */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2.5px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block; vertical-align: middle; margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Install banner */
+.install-banner {
+  background: linear-gradient(135deg, #1e3a5f, #2563eb);
+  color: #fff;
+  padding: 14px 16px;
+  margin: 12px 20px;
+  border-radius: var(--radius);
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(37,99,235,0.3);
+}
+.install-banner-icon { font-size: 28px; }
+.install-banner-text h3 { font-size: 14px; font-weight: 800; }
+.install-banner-text p { font-size: 12px; opacity: 0.8; margin-top: 2px; }
+.install-banner-arrow { margin-left: auto; font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HOME PAGE -->
+  <div id="page-home" class="page active">
+    <div class="header">
+      <div class="header-brand">
+        <div class="header-logo">
+          <!-- CV/Document SVG icon -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+            <line x1="10" y1="9" x2="8" y2="9"/>
+          </svg>
+        </div>
+        <div class="header-text">
+          <h1 id="app-display-name">ATS Resume</h1>
+          <p>Simple ATS CV Generator</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-hero">
+      <h2>Buat CV ATS Profesional</h2>
+      <p>100% ATS-friendly. Pilih template, isi profil, download PDF instan.</p>
+      <div class="hero-tags">
+        <span class="hero-tag">ATS Friendly</span>
+        <span class="hero-tag">Instan</span>
+        <span class="hero-tag">PDF Ready</span>
+        <span class="hero-tag">Gratis</span>
+      </div>
+    </div>
+
+    <div id="profile-notice" class="empty-profile-notice" style="display:none">
+      ⚠️ Lengkapi data profil kamu dulu di tab <strong>Profil</strong> agar CV bisa digenerate!
+    </div>
+
+    <div id="install-banner" class="install-banner" style="display:none" onclick="openInstallModal()">
+      <div class="install-banner-icon" style="width:40px;height:40px;background:rgba(255,255,255,0.2);border-radius:10px;display:flex;align-items:center;justify-content:center;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </div>
+      <div class="install-banner-text">
+        <h3>Install Aplikasi</h3>
+        <p>Tambahkan ke Home Screen untuk akses cepat</p>
+      </div>
+      <div class="install-banner-arrow">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    </div>
+
+    <div style="padding: 14px 20px 6px;">
+      <div style="font-size: 16px; font-weight: 800; color: var(--text);">Pilih Template CV</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Klik template → Generate PDF langsung</div>
+    </div>
+
+    <div class="template-grid">
+      <!-- Template 1: Minimal Clean -->
+      <div class="template-card" onclick="generatePDF('minimal')">
+        <div class="template-preview">
+          <div class="mini-cv minimal">
+            <div class="mini-name" id="mini-name-1">Nama Lengkap</div>
+            <div style="font-size:3px;color:#666;margin-bottom:3px;">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e3868e828a8fa3869b828e938f86cd808c8e">[email&#160;protected]</a> | 📱 08xx</div>
+            <div class="mini-section">
+              <div class="mini-section-title">RINGKASAN</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:80%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">PENGALAMAN</div>
+              <div style="font-size:3.5px;font-weight:bold;">Software Engineer</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:70%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">PENDIDIKAN</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:60%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">SKILL</div>
+              <div class="mini-line"></div>
+            </div>
+          </div>
+        </div>
+        <div class="template-name">Minimal Clean</div>
+        <div class="template-tag">Simple & Elegant</div>
+        <button class="btn-generate" onclick="event.stopPropagation(); generatePDF('minimal')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Generate PDF</button>
+      </div>
+
+      <!-- Template 2: Corporate Professional -->
+      <div class="template-card" onclick="generatePDF('corporate')">
+        <div class="template-preview">
+          <div class="mini-cv corporate">
+            <div class="mini-header">
+              <div class="mini-name">Nama Lengkap</div>
+              <div style="font-size:3px;opacity:0.8;">Software Engineer</div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">RINGKASAN PROFESIONAL</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:80%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">PENGALAMAN KERJA</div>
+              <div style="font-size:3.5px;font-weight:bold;">PT. Perusahaan</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:65%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">PENDIDIKAN</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:55%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">KEAHLIAN</div>
+              <div class="mini-line"></div>
+            </div>
+          </div>
+        </div>
+        <div class="template-name">Corporate Pro</div>
+        <div class="template-tag">Formal & Tegas</div>
+        <button class="btn-generate" onclick="event.stopPropagation(); generatePDF('corporate')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Generate PDF</button>
+      </div>
+
+      <!-- Template 3: Modern ATS -->
+      <div class="template-card" onclick="generatePDF('modern')">
+        <div class="template-preview">
+          <div class="mini-cv modern">
+            <div class="mini-left">
+              <div class="mini-name">Nama</div>
+              <div class="mini-label">KONTAK</div>
+              <div class="mini-line-w"></div>
+              <div class="mini-line-w" style="width:70%"></div>
+              <div class="mini-label" style="margin-top:3px;">SKILL</div>
+              <div class="mini-line-w"></div>
+              <div class="mini-line-w" style="width:80%"></div>
+              <div class="mini-line-w" style="width:60%"></div>
+            </div>
+            <div class="mini-right">
+              <div class="mini-section-title">RINGKASAN</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:80%"></div>
+              <div class="mini-section-title" style="margin-top:3px;">PENGALAMAN</div>
+              <div style="font-size:3.5px;font-weight:bold;color:#2563eb;">Dev Lead</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:60%"></div>
+              <div class="mini-section-title" style="margin-top:3px;">PENDIDIKAN</div>
+              <div class="mini-line"></div>
+              <div class="mini-line" style="width:50%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="template-name">Modern ATS</div>
+        <div class="template-tag">Modern & Kreatif</div>
+        <button class="btn-generate" onclick="event.stopPropagation(); generatePDF('modern')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Generate PDF</button>
+      </div>
+
+      <!-- Template 4: Simple Elegant -->
+      <div class="template-card" onclick="generatePDF('elegant')">
+        <div class="template-preview">
+          <div class="mini-cv elegant">
+            <div class="mini-name">Nama Lengkap</div>
+            <div style="font-size:3px;color:#8b6914;text-align:center;margin-bottom:3px;">email | phone | kota</div>
+            <div class="mini-section">
+              <div class="mini-section-title">Profil</div>
+              <div class="mini-line" style="background:#e8e0d0"></div>
+              <div class="mini-line" style="background:#e8e0d0;width:80%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">Pengalaman</div>
+              <div style="font-size:3.5px;font-weight:bold;color:#1a1a1a;">Frontend Dev</div>
+              <div class="mini-line" style="background:#e8e0d0"></div>
+              <div class="mini-line" style="background:#e8e0d0;width:70%"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">Pendidikan</div>
+              <div class="mini-line" style="background:#e8e0d0"></div>
+            </div>
+            <div class="mini-section">
+              <div class="mini-section-title">Keahlian</div>
+              <div class="mini-line" style="background:#e8e0d0"></div>
+            </div>
+          </div>
+        </div>
+        <div class="template-name">Simple Elegant</div>
+        <div class="template-tag">Klasik & Mewah</div>
+        <button class="btn-generate" onclick="event.stopPropagation(); generatePDF('elegant')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Generate PDF</button>
+      </div>
+    </div>
+
+    <div style="height:10px;"></div>
+  </div>
+
+  <!-- PROFIL PAGE -->
+  <div id="page-profil" class="page">
+    <div class="page-title">Profil Saya</div>
+    <div class="page-subtitle">Data ini digunakan untuk semua template CV. Auto-saved! <span id="global-save-badge" class="save-badge">✓ Tersimpan</span></div>
+
+    <div class="content">
+      <!-- Data Dasar -->
+      <div class="card">
+        <div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:var(--primary-light);border-radius:8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          Data Pribadi
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Nama Lengkap *</label>
+          <input type="text" class="form-input" id="p-name" placeholder="Contoh: Budi Santoso" oninput="autoSave()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">No. HP / WhatsApp *</label>
+          <input type="tel" class="form-input" id="p-phone" placeholder="+62 812 xxxx xxxx" oninput="autoSave()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email *</label>
+          <input type="email" class="form-input" id="p-email" placeholder="email@example.com" oninput="autoSave()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alamat / Kota</label>
+          <input type="text" class="form-input" id="p-address" placeholder="Jakarta, Indonesia" oninput="autoSave()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Link Portfolio / LinkedIn</label>
+          <input type="url" class="form-input" id="p-portfolio" placeholder="https://linkedin.com/in/namamu" oninput="autoSave()">
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="card">
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label">
+            <span style="display:inline-flex;align-items:center;gap:6px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              Ringkasan Profesional *
+            </span>
+          </label>
+          <textarea class="form-textarea" id="p-summary" rows="4" placeholder="Contoh: Software Engineer berpengalaman 3 tahun di bidang web development dengan keahlian React, Node.js, dan Python. Terbiasa bekerja dalam tim agile dan memiliki rekam jejak yang kuat dalam pengiriman produk." oninput="autoSave()"></textarea>
+        </div>
+      </div>
+
+      <!-- Pendidikan -->
+      <div class="card">
+        <div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:var(--primary-light);border-radius:8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.66 3.58 3 8 3s8-1.34 8-3v-5"/></svg>
+          </span>
+          Pendidikan
+        </div>
+        <div class="dynamic-items" id="edu-list"></div>
+        <button class="btn-add-item" onclick="addEdu()" style="margin-top:10px;">+ Tambah Pendidikan</button>
+      </div>
+
+      <!-- Pengalaman -->
+      <div class="card">
+        <div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:var(--primary-light);border-radius:8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="12"/></svg>
+          </span>
+          Pengalaman Kerja
+        </div>
+        <div class="dynamic-items" id="exp-list"></div>
+        <button class="btn-add-item" onclick="addExp()" style="margin-top:10px;">+ Tambah Pengalaman</button>
+      </div>
+
+      <!-- Skill -->
+      <div class="card">
+        <div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:var(--primary-light);border-radius:8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </span>
+          Skill &amp; Kemampuan
+        </div>
+        <div class="skill-input-row">
+          <input type="text" class="form-input" id="skill-input" placeholder="Tambah skill (misal: Python)" onkeypress="if(event.key==='Enter')addSkill()">
+          <button class="btn-add-skill" onclick="addSkill()">+ Add</button>
+        </div>
+        <div class="skill-tags" id="skill-tags"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTING PAGE -->
+  <div id="page-setting" class="page">
+    <div class="page-title">Pengaturan</div>
+
+    <div class="content">
+      <!-- PWA Install -->
+      <div class="setting-section">
+        <div class="setting-section-title">Aplikasi</div>
+        <div class="card" style="padding:20px;">
+          <div style="text-align:center;margin-bottom:16px;">
+            <div id="app-icon-preview" style="width:64px;height:64px;background:var(--primary);border-radius:16px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:28px;">📄</div>
+            <div style="font-size:16px;font-weight:800;" id="setting-app-name">ATS Resume</div>
+            <div style="font-size:12px;color:var(--text-muted);">Simple ATS CV Generator</div>
+          </div>
+          <button class="btn btn-primary" onclick="openInstallModal()" style="margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Install Aplikasi (PWA)
+          </button>
+          <button class="btn btn-outline" onclick="openBrandingModal()" style="margin-bottom:0;display:flex;align-items:center;justify-content:center;gap:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+            Kustomisasi Nama &amp; Icon
+          </button>
+        </div>
+      </div>
+
+      <!-- Appearance -->
+      <div class="setting-section">
+        <div class="setting-section-title">Tampilan</div>
+        <div class="setting-item">
+          <div class="setting-item-left">
+            <div class="setting-item-icon" style="width:36px;height:36px;background:var(--surface2);border-radius:10px;display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </div>
+            <div class="setting-item-text">
+              <div class="setting-item-name">Mode Gelap</div>
+              <div class="setting-item-desc">Aktifkan tampilan dark mode</div>
+            </div>
+          </div>
+          <button class="toggle" id="dark-toggle" onclick="toggleDark()"></button>
+        </div>
+      </div>
+
+      <!-- Data Management -->
+      <div class="setting-section">
+        <div class="setting-section-title">Manajemen Data</div>
+        <div class="card" style="padding:16px;">
+          <div style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">⚠️ Semua data profil tersimpan di browser kamu secara lokal dan privat.</div>
+          <button class="btn btn-danger" onclick="resetData()" style="display:flex;align-items:center;justify-content:center;gap:8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            Reset Semua Data Profil
+          </button>
+        </div>
+      </div>
+
+      <!-- About -->
+      <div class="setting-section">
+        <div class="setting-section-title">Tentang</div>
+        <div class="setting-item">
+          <div class="setting-item-left">
+            <div class="setting-item-icon" style="width:36px;height:36px;background:var(--surface2);border-radius:10px;display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <div class="setting-item-text">
+              <div class="setting-item-name">Versi Aplikasi</div>
+              <div class="setting-item-desc">v1.0.0 — ATS Resume Generator</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="nav-item active" id="nav-home" onclick="showPage('home')">
+      <span class="nav-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path class="nav-fill" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+        </svg>
+      </span>
+      <span class="nav-label">Home</span>
+    </button>
+    <button class="nav-item" id="nav-profil" onclick="showPage('profil')">
+      <span class="nav-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path class="nav-fill" d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+        </svg>
+      </span>
+      <span class="nav-label">Profil</span>
+    </button>
+    <button class="nav-item" id="nav-setting" onclick="showPage('setting')">
+      <span class="nav-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path class="nav-fill" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54A.484.484 0 0 0 14 2h-4c-.25 0-.46.18-.49.42l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.37 1.03.7 1.62.94l.36 2.54c.05.24.26.42.49.42h4c.25 0 .46-.18.49-.42l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+        </svg>
+      </span>
+      <span class="nav-label">Setting</span>
+    </button>
+  </div>
+</div>
+
+<!-- INSTALL MODAL -->
+<div class="modal-overlay" id="install-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Install Aplikasi</div>
+    <div class="modal-subtitle">Tambahkan ATS Resume ke Home Screen sebagai aplikasi penuh.</div>
+
+    <div id="install-status-box" style="border-radius:var(--radius-sm);padding:14px;margin-bottom:14px;border:1.5px solid var(--border);">
+      <div id="install-status-text" style="font-size:13px;line-height:1.7;color:var(--text);"></div>
+    </div>
+
+    <div id="https-notice" style="display:none;background:#FFF7ED;border:1.5px solid #FED7AA;border-radius:var(--radius-sm);padding:12px;margin-bottom:14px;">
+      <div style="font-size:12px;font-weight:700;color:#92400E;margin-bottom:6px;">⚠️ Perlu HTTPS untuk Install sebagai App</div>
+      <div style="font-size:11.5px;color:#78350F;line-height:1.6;">
+        Chrome hanya mengizinkan PWA install dari <strong>HTTPS</strong>.<br>
+        Deploy file ini gratis ke <strong>Netlify</strong> (drag & drop, 30 detik):
+      </div>
+      <button class="btn" onclick="window.open('https://app.netlify.com/drop','_blank')" style="margin-top:10px;background:#0e9f6e;color:#fff;font-size:12px;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Buka Netlify Drop → drag file index.html
+      </button>
+    </div>
+
+    <div id="install-guide" style="background:var(--primary-light);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px;display:none;">
+      <div id="install-guide-steps" style="font-size:12px;color:var(--text);line-height:1.8;"></div>
+    </div>
+
+    <button class="btn btn-primary" id="install-btn" onclick="triggerInstall()" style="margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span id="install-btn-text">Install Sekarang</span>
+    </button>
+    <button class="btn" style="background:var(--surface2);color:var(--text-muted);" onclick="closeModal('install-modal')">Tutup</button>
+  </div>
+</div>
+
+<!-- BRANDING MODAL -->
+<div class="modal-overlay" id="branding-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Kustomisasi Aplikasi</div>
+    <div class="modal-subtitle">Ganti nama dan icon aplikasi kamu.</div>
+
+    <div class="form-group">
+      <label class="form-label">Nama Aplikasi</label>
+      <input type="text" class="form-input" id="custom-app-name" placeholder="Contoh: CV Budi Santoso" value="ATS Resume">
+    </div>
+
+    <div class="icon-upload-area" onclick="document.getElementById('icon-file').click()">
+      <img id="icon-preview" src="" alt="" style="display:none;">
+      <div id="icon-placeholder">
+        <div style="font-size:36px;margin-bottom:8px;">🖼️</div>
+        <p>Klik untuk upload icon PNG<br><small style="font-size:11px;">(Rekomendasi: 512×512 px)</small></p>
+      </div>
+    </div>
+    <input type="file" id="icon-file" accept="image/png,image/jpeg" style="display:none;" onchange="handleIconUpload(event)">
+
+    <button class="btn btn-primary" onclick="saveBranding()" style="margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Simpan
+    </button>
+    <button class="btn" style="background:var(--surface2);color:var(--text-muted);" onclick="closeModal('branding-modal')">Batal</button>
+  </div>
+</div>
+
+<!-- RESET CONFIRM MODAL -->
+<div class="modal-overlay" id="reset-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Reset Data?</div>
+    <div class="modal-subtitle">Semua data profil CV kamu akan dihapus. Tindakan ini tidak bisa dibatalkan.</div>
+    <button class="btn btn-danger" onclick="confirmReset()" style="margin-bottom:8px;">Ya, Hapus Semua Data</button>
+    <button class="btn" style="background:var(--surface2);color:var(--text-muted);" onclick="closeModal('reset-modal')">Batal</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HIDDEN PDF RENDER AREA -->
+<!-- PDF rendered via pure jsPDF vector -->
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script>
+
+<script>
+// ==================== STATE ====================
+// State variables
+let profile = {
+  name: '', phone: '', email: '', address: '', portfolio: '', summary: '',
+  education: [], experience: [], skills: []
+};
+let customIcon = null;
+let appName = 'ATS Resume';
+let saveTimeout = null;
+
+// ==================== PWA ====================
+let deferredPrompt = null;
+let swRegistered = false;
+let swReg = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const banner = document.getElementById('install-banner');
+  if (banner) banner.style.display = 'flex';
+  console.log('[PWA] ✅ Install prompt tersedia!');
+});
+
+window.addEventListener('appinstalled', () => {
+  showToast('Aplikasi berhasil diinstall!');
+  const banner = document.getElementById('install-banner');
+  if (banner) banner.style.display = 'none';
+  deferredPrompt = null;
+});
+
+// ── Icon SVG ──
+function getIconSVG() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+    <rect width="512" height="512" rx="80" fill="#2563EB"/>
+    <rect x="136" y="112" width="240" height="288" rx="18" fill="white"/>
+    <rect x="164" y="160" width="116" height="14" rx="7" fill="#2563EB"/>
+    <rect x="164" y="192" width="184" height="8" rx="4" fill="#CBD5E1"/>
+    <rect x="164" y="208" width="148" height="8" rx="4" fill="#CBD5E1"/>
+    <rect x="164" y="240" width="184" height="8" rx="4" fill="#93C5FD"/>
+    <rect x="164" y="256" width="164" height="7" rx="3" fill="#CBD5E1"/>
+    <rect x="164" y="271" width="184" height="7" rx="3" fill="#CBD5E1"/>
+    <rect x="164" y="286" width="124" height="7" rx="3" fill="#CBD5E1"/>
+    <rect x="164" y="314" width="184" height="8" rx="4" fill="#93C5FD"/>
+    <rect x="164" y="330" width="148" height="7" rx="3" fill="#CBD5E1"/>
+    <rect x="164" y="345" width="104" height="7" rx="3" fill="#CBD5E1"/>
+  </svg>`;
+}
+
+// ── Build manifest ──
+function buildManifest() {
+  const iconSrc = customIcon || ('data:image/svg+xml,' + encodeURIComponent(getIconSVG()));
+  const iconType = customIcon ? 'image/png' : 'image/svg+xml';
+  return {
+    name: appName,
+    short_name: appName.substring(0, 12),
+    description: 'Buat CV ATS profesional, download PDF instan',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    orientation: 'portrait-primary',
+    theme_color: '#2563EB',
+    background_color: '#F1F5F9',
+    lang: 'id',
+    icons: [
+      { src: iconSrc, sizes: '192x192', type: iconType, purpose: 'any maskable' },
+      { src: iconSrc, sizes: '512x512', type: iconType, purpose: 'any maskable' }
+    ]
+  };
+}
+
+// ── Set manifest di <link> ──
+function applyManifest() {
+  const manifest = buildManifest();
+  const json = JSON.stringify(manifest);
+  // Pakai data URI — works tanpa server
+  const dataUri = 'data:application/manifest+json,' + encodeURIComponent(json);
+  document.getElementById('manifest-link').href = dataUri;
+  // Update SW juga kalau sudah aktif
+  if (swReg && swReg.active) {
+    swReg.active.postMessage({ type: 'UPDATE_MANIFEST', manifest });
+  }
+}
+
+// ── Register SW ──
+async function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+
+  try {
+    // Cek apakah sudah ada SW sebelumnya dari GitHub Pages
+    const existing = await navigator.serviceWorker.getRegistration('./');
+    if (existing) {
+      swReg = existing;
+      swRegistered = true;
+      console.log('[SW] Already registered, scope:', existing.scope);
+      return;
+    }
+
+    // Buat Blob SW dan register
+    const blob = new Blob([window.__swCode], { type: 'application/javascript' });
+    const blobUrl = URL.createObjectURL(blob);
+
+    // Register dengan scope yang sesuai dengan lokasi file HTML
+    const reg = await navigator.serviceWorker.register(blobUrl, {
+      scope: './'
+    });
+
+    swReg = reg;
+    swRegistered = true;
+    console.log('[SW] Registered! Scope:', reg.scope);
+
+    // Tunggu SW aktif
+    if (reg.installing) {
+      await new Promise(resolve => {
+        reg.installing.addEventListener('statechange', function() {
+          if (this.state === 'activated') resolve();
+        });
+      });
+    }
+
+    URL.revokeObjectURL(blobUrl);
+  } catch (err) {
+    console.warn('[SW] Registration gagal:', err.message);
+    // Ini normal jika dibuka dari file:// - akan works di GitHub Pages
+  }
+}
+
+async function setupManifest() {
+  applyManifest();
+  await registerSW();
+}
+
+async function refreshManifest() {
+  applyManifest();
+}
+
+// ==================== NAVIGATION ====================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+
+  if (name === 'home') checkProfileComplete();
+}
+
+// ==================== AUTO SAVE ====================
+function autoSave() {
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => {
+    saveProfile();
+    const badge = document.getElementById('global-save-badge');
+    badge.classList.add('show');
+    setTimeout(() => badge.classList.remove('show'), 2000);
+  }, 400);
+}
+
+function saveProfile() {
+  profile.name = val('p-name');
+  profile.phone = val('p-phone');
+  profile.email = val('p-email');
+  profile.address = val('p-address');
+  profile.portfolio = val('p-portfolio');
+  profile.summary = val('p-summary');
+  localStorage.setItem('ats_profile', JSON.stringify(profile));
+}
+
+function loadProfile() {
+  const saved = localStorage.getItem('ats_profile');
+  if (saved) {
+    profile = JSON.parse(saved);
+    setVal('p-name', profile.name);
+    setVal('p-phone', profile.phone);
+    setVal('p-email', profile.email);
+    setVal('p-address', profile.address);
+    setVal('p-portfolio', profile.portfolio);
+    setVal('p-summary', profile.summary);
+    renderEduList();
+    renderExpList();
+    renderSkills();
+  }
+
+  const savedBranding = localStorage.getItem('ats_branding');
+  if (savedBranding) {
+    const b = JSON.parse(savedBranding);
+    appName = b.name || 'ATS Resume';
+    customIcon = b.icon || null;
+    updateAppName();
+  }
+
+  const savedTheme = localStorage.getItem('ats_theme');
+  if (savedTheme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.getElementById('dark-toggle').classList.add('on');
+  }
+}
+
+function val(id) { return document.getElementById(id)?.value || ''; }
+function setVal(id, v) { const el = document.getElementById(id); if (el) el.value = v || ''; }
+
+// ==================== EDUCATION ====================
+let eduIdCounter = 0;
+function addEdu(data = null) {
+  const id = ++eduIdCounter;
+  if (!data) data = { school: '', degree: '', field: '', year: '' };
+  const item = { id, ...data };
+  if (!profile.education) profile.education = [];
+  profile.education.push(item);
+  renderEduList();
+  autoSave();
+}
+
+function renderEduList() {
+  const container = document.getElementById('edu-list');
+  container.innerHTML = '';
+  (profile.education || []).forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'dynamic-item';
+    div.innerHTML = `
+      <div class="dynamic-item-header">
+        <div class="dynamic-item-title">Pendidikan ${i + 1}</div>
+        <button class="btn-remove-item" onclick="removeEdu(${i})">×</button>
+      </div>
+      <div class="form-group">
+        <input type="text" class="form-input" placeholder="Nama Sekolah / Universitas" value="${esc(item.school)}" oninput="profile.education[${i}].school=this.value;autoSave()">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <input type="text" class="form-input" placeholder="Gelar (misal: S1, SMA, D3)" value="${esc(item.degree)}" oninput="profile.education[${i}].degree=this.value;autoSave()">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <input type="text" class="form-input" placeholder="Jurusan / Program Studi" value="${esc(item.field)}" oninput="profile.education[${i}].field=this.value;autoSave()">
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <input type="text" class="form-input" placeholder="Tahun (misal: 2018 - 2022)" value="${esc(item.year)}" oninput="profile.education[${i}].year=this.value;autoSave()">
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function removeEdu(i) {
+  profile.education.splice(i, 1);
+  renderEduList();
+  autoSave();
+}
+
+// ==================== EXPERIENCE ====================
+let expIdCounter = 0;
+function addExp(data = null) {
+  const id = ++expIdCounter;
+  if (!data) data = { company: '', position: '', period: '', description: '' };
+  const item = { id, ...data };
+  if (!profile.experience) profile.experience = [];
+  profile.experience.push(item);
+  renderExpList();
+  autoSave();
+}
+
+function renderExpList() {
+  const container = document.getElementById('exp-list');
+  container.innerHTML = '';
+  (profile.experience || []).forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'dynamic-item';
+    div.innerHTML = `
+      <div class="dynamic-item-header">
+        <div class="dynamic-item-title">Pengalaman ${i + 1}</div>
+        <button class="btn-remove-item" onclick="removeExp(${i})">×</button>
+      </div>
+      <div class="form-group">
+        <input type="text" class="form-input" placeholder="Nama Perusahaan" value="${esc(item.company)}" oninput="profile.experience[${i}].company=this.value;autoSave()">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <input type="text" class="form-input" placeholder="Posisi / Jabatan" value="${esc(item.position)}" oninput="profile.experience[${i}].position=this.value;autoSave()">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <input type="text" class="form-input" placeholder="Periode (misal: Jan 2021 - Des 2023)" value="${esc(item.period)}" oninput="profile.experience[${i}].period=this.value;autoSave()">
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <textarea class="form-textarea" rows="2" placeholder="Deskripsi pekerjaan / pencapaian" oninput="profile.experience[${i}].description=this.value;autoSave()">${esc(item.description)}</textarea>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function removeExp(i) {
+  profile.experience.splice(i, 1);
+  renderExpList();
+  autoSave();
+}
+
+// ==================== SKILLS ====================
+function addSkill() {
+  const input = document.getElementById('skill-input');
+  const skill = input.value.trim();
+  if (!skill) return;
+  if (!profile.skills) profile.skills = [];
+  if (profile.skills.includes(skill)) { showToast('Skill sudah ada!'); return; }
+  profile.skills.push(skill);
+  input.value = '';
+  renderSkills();
+  autoSave();
+}
+
+function removeSkill(i) {
+  profile.skills.splice(i, 1);
+  renderSkills();
+  autoSave();
+}
+
+function renderSkills() {
+  const container = document.getElementById('skill-tags');
+  container.innerHTML = '';
+  (profile.skills || []).forEach((skill, i) => {
+    const tag = document.createElement('div');
+    tag.className = 'skill-tag';
+    tag.innerHTML = `${esc(skill)}<button onclick="removeSkill(${i})">×</button>`;
+    container.appendChild(tag);
+  });
+}
+
+// ==================== DARK MODE ====================
+function toggleDark() {
+  const toggle = document.getElementById('dark-toggle');
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  if (isDark) {
+    document.documentElement.removeAttribute('data-theme');
+    toggle.classList.remove('on');
+    localStorage.setItem('ats_theme', 'light');
+  } else {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    toggle.classList.add('on');
+    localStorage.setItem('ats_theme', 'dark');
+  }
+}
+
+// ==================== MODALS ====================
+function openInstallModal() {
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua);
+  const isChrome = /chrome/i.test(ua) && !/edge|opr/i.test(ua);
+  const isSafari = /safari/i.test(ua) && !/chrome/i.test(ua);
+  const isHTTPS = location.protocol === 'https:' || location.hostname === 'localhost';
+  const isFile = location.protocol === 'file:';
+
+  const statusBox = document.getElementById('install-status-box');
+  const statusText = document.getElementById('install-status-text');
+  const httpsNotice = document.getElementById('https-notice');
+  const guideBox = document.getElementById('install-guide');
+  const guideSteps = document.getElementById('install-guide-steps');
+  const btn = document.getElementById('install-btn');
+  const btnText = document.getElementById('install-btn-text');
+
+  // Reset
+  httpsNotice.style.display = 'none';
+  guideBox.style.display = 'none';
+  btn.disabled = false;
+  btn.style.opacity = '1';
+
+  if (deferredPrompt) {
+    // ✅ BEST CASE: Chrome sudah siapkan install prompt
+    statusBox.style.background = '#F0FDF4';
+    statusBox.style.borderColor = '#86EFAC';
+    statusText.innerHTML = '<strong style="color:#16A34A">✅ Siap Install!</strong><br>Klik tombol di bawah untuk install ATS Resume sebagai aplikasi.';
+    btnText.textContent = 'Install Sebagai Aplikasi';
+
+  } else if (isFile) {
+    // ❌ Dibuka dari file:// - tidak bisa PWA
+    statusBox.style.background = '#FEF2F2';
+    statusBox.style.borderColor = '#FECACA';
+    statusText.innerHTML = '<strong style="color:#DC2626">❌ Tidak Bisa Install dari File Lokal</strong><br>File ini dibuka langsung dari komputer. PWA hanya bekerja di HTTPS.';
+    httpsNotice.style.display = 'block';
+    btn.disabled = true;
+    btn.style.opacity = '0.4';
+    btnText.textContent = 'Perlu Deploy ke HTTPS';
+
+  } else if (!isHTTPS) {
+    // ❌ HTTP bukan HTTPS
+    statusBox.style.background = '#FEF2F2';
+    statusBox.style.borderColor = '#FECACA';
+    statusText.innerHTML = '<strong style="color:#DC2626">❌ Perlu HTTPS</strong><br>Halaman ini diakses via HTTP. Chrome butuh HTTPS untuk install PWA sebagai aplikasi.';
+    httpsNotice.style.display = 'block';
+    btn.disabled = true;
+    btn.style.opacity = '0.4';
+    btnText.textContent = 'Perlu HTTPS';
+
+  } else if (isIOS && isSafari) {
+    // iOS Safari - manual install
+    statusBox.style.background = '#EFF6FF';
+    statusBox.style.borderColor = '#93C5FD';
+    statusText.innerHTML = '<strong style="color:#1D4ED8">📱 Install di iPhone/iPad</strong><br>Safari iOS tidak support install otomatis. Ikuti langkah berikut:';
+    guideSteps.innerHTML = '1. Ketuk ikon <strong>Share</strong> (kotak + panah) di toolbar bawah<br>2. Pilih <strong>"Add to Home Screen"</strong><br>3. Ketuk <strong>"Add"</strong> — selesai!';
+    guideBox.style.display = 'block';
+    btn.style.opacity = '0.5';
+    btn.disabled = true;
+    btnText.textContent = 'Ikuti Langkah di Atas';
+
+  } else if (isHTTPS && swRegistered) {
+    // HTTPS + SW registered tapi prompt belum muncul
+    statusBox.style.background = '#FFFBEB';
+    statusBox.style.borderColor = '#FCD34D';
+    statusText.innerHTML = '<strong style="color:#D97706">⏳ Menunggu Prompt Chrome</strong><br>HTTPS & Service Worker aktif. Chrome akan memunculkan prompt install setelah beberapa detik atau kunjungan berikutnya.';
+    guideSteps.innerHTML = 'Atau manual: ketuk menu <strong>⋮</strong> di Chrome → <strong>"Install app"</strong>';
+    guideBox.style.display = 'block';
+    btn.disabled = false;
+    btnText.textContent = 'Coba Install Manual';
+
+  } else {
+    // HTTPS tapi SW belum ready
+    statusBox.style.background = '#FFFBEB';
+    statusBox.style.borderColor = '#FCD34D';
+    statusText.innerHTML = '<strong style="color:#D97706">⚙️ Menyiapkan PWA...</strong><br>Service Worker sedang registrasi. Refresh halaman lalu coba lagi.';
+    btn.disabled = false;
+    btnText.textContent = 'Refresh & Coba Lagi';
+  }
+
+  document.getElementById('install-modal').classList.add('open');
+}
+function openBrandingModal() {
+  document.getElementById('custom-app-name').value = appName;
+  document.getElementById('branding-modal').classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+});
+
+async function triggerInstall() {
+  if (deferredPrompt) {
+    try {
+      await deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      closeModal('install-modal');
+      if (outcome === 'accepted') {
+        showToast('Aplikasi berhasil diinstall!');
+      }
+    } catch(err) {
+      showToast('Gagal install: ' + err.message);
+    }
+  } else {
+    showToast('Ketuk menu ⋮ di Chrome → "Install app"', 3500);
+    closeModal('install-modal');
+  }
+}
+
+function handleIconUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    customIcon = ev.target.result;
+    const img = document.getElementById('icon-preview');
+    img.src = customIcon;
+    img.style.display = 'block';
+    document.getElementById('icon-placeholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveBranding() {
+  appName = document.getElementById('custom-app-name').value.trim() || 'ATS Resume';
+  localStorage.setItem('ats_branding', JSON.stringify({ name: appName, icon: customIcon }));
+  updateAppName();
+  refreshManifest(); // update manifest + SW dengan nama/icon baru
+  closeModal('branding-modal');
+  showToast('Kustomisasi disimpan!');
+}
+
+function updateAppName() {
+  document.getElementById('app-display-name').textContent = appName;
+  document.getElementById('setting-app-name').textContent = appName;
+  document.title = appName + ' - CV Generator';
+  if (customIcon) {
+    const iconEl = document.getElementById('app-icon-preview');
+    iconEl.innerHTML = `<img src="${customIcon}" style="width:64px;height:64px;border-radius:16px;object-fit:cover;">`;
+  }
+}
+
+function resetData() { document.getElementById('reset-modal').classList.add('open'); }
+function confirmReset() {
+  localStorage.clear();
+  profile = { name: '', phone: '', email: '', address: '', portfolio: '', summary: '', education: [], experience: [], skills: [] };
+  ['p-name','p-phone','p-email','p-address','p-portfolio','p-summary'].forEach(id => setVal(id, ''));
+  renderEduList(); renderExpList(); renderSkills();
+  closeModal('reset-modal');
+  showToast('✅ Data berhasil direset!');
+}
+
+// ==================== PROFILE CHECK ====================
+function checkProfileComplete() {
+  const notice = document.getElementById('profile-notice');
+  const hasBasic = profile.name && profile.email;
+  notice.style.display = hasBasic ? 'none' : 'flex';
+}
+
+// ==================== TOAST ====================
+function showToast(msg, duration = 2500) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+
+// ==================== ESCAPE ====================
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ==================== PDF GENERATION ====================
+async function generatePDF(theme) {
+  saveProfile();
+
+  if (!profile.name) {
+    showToast('⚠️ Isi Nama Lengkap di Profil terlebih dahulu!');
+    showPage('profil');
+    return;
+  }
+
+  showToast('⏳ Membuat PDF HD...');
+
+  try {
+    const { jsPDF } = window.jspdf;
+
+    // A4: 210 x 297 mm
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+
+    const themes = { minimal: drawMinimal, corporate: drawCorporate, modern: drawModern, elegant: drawElegant };
+    const drawFn = themes[theme] || drawMinimal;
+    drawFn(doc, profile);
+
+    const fileName = (profile.name || 'CV').replace(/\s+/g, '_') + '_ATS_' + theme + '.pdf';
+    doc.save(fileName);
+    showToast('✅ PDF HD berhasil didownload!');
+  } catch (err) {
+    console.error(err);
+    showToast('❌ Gagal generate PDF. Coba lagi.');
+  }
+}
+
+// ==================== PDF DRAW HELPERS ====================
+const PW = 210; // page width mm
+const PH = 297; // page height mm
+const ML = 18;  // margin left
+const MR = 18;  // margin right
+const CW = PW - ML - MR; // content width
+
+function pdfText(doc, text, x, y, opts = {}) {
+  const maxW = opts.maxW || CW;
+  const lines = doc.splitTextToSize(String(text || ''), maxW);
+  doc.text(lines, x, y, { align: opts.align || 'left' });
+  const lh = opts.lineHeight || (doc.getFontSize() * 0.3528 * 1.4);
+  return y + lines.length * lh;
+}
+
+function pdfSection(doc, title, y, color = [30, 30, 30]) {
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(...color);
+  doc.text(title.toUpperCase(), ML, y);
+  y += 1.5;
+  doc.setDrawColor(...color);
+  doc.setLineWidth(0.4);
+  doc.line(ML, y, PW - MR, y);
+  return y + 4;
+}
+
+function buildContactLine(p) {
+  const parts = [];
+  if (p.phone) parts.push(p.phone);
+  if (p.email) parts.push(p.email);
+  if (p.address) parts.push(p.address);
+  if (p.portfolio) parts.push(p.portfolio);
+  return parts.join('  |  ');
+}
+
+// ==================== THEME 1: MINIMAL CLEAN ====================
+function drawMinimal(doc, p) {
+  let y = 22;
+
+  // Name
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.setTextColor(15, 15, 15);
+  doc.text(p.name || '', ML, y);
+  y += 8;
+
+  // Contact line
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(80, 80, 80);
+  const contact = buildContactLine(p);
+  if (contact) { doc.text(contact, ML, y, { maxWidth: CW }); y += 5; }
+
+  // Divider
+  doc.setDrawColor(30, 30, 30);
+  doc.setLineWidth(0.6);
+  doc.line(ML, y, PW - MR, y);
+  y += 6;
+
+  // Summary
+  if (p.summary) {
+    y = pdfSection(doc, 'Ringkasan Profesional', y);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(40, 40, 40);
+    y = pdfText(doc, p.summary, ML, y, { maxW: CW });
+    y += 5;
+  }
+
+  // Experience
+  if (p.experience && p.experience.length) {
+    y = pdfSection(doc, 'Pengalaman Kerja', y);
+    p.experience.forEach(e => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(20, 20, 20);
+      doc.text(e.position || '', ML, y);
+      if (e.period) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(90, 90, 90);
+        doc.text(e.period, PW - MR, y, { align: 'right' });
+      }
+      y += 4.5;
+      if (e.company) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(9);
+        doc.setTextColor(70, 70, 70);
+        doc.text(e.company, ML, y);
+        y += 4;
+      }
+      if (e.description) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(50, 50, 50);
+        y = pdfText(doc, e.description, ML, y, { maxW: CW });
+      }
+      y += 4;
+    });
+  }
+
+  // Education
+  if (p.education && p.education.length) {
+    y = pdfSection(doc, 'Pendidikan', y);
+    p.education.forEach(e => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(20, 20, 20);
+      doc.text(e.school || '', ML, y);
+      if (e.year) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(90, 90, 90);
+        doc.text(e.year, PW - MR, y, { align: 'right' });
+      }
+      y += 4.5;
+      const degLine = [e.degree, e.field].filter(Boolean).join(' - ');
+      if (degLine) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(60, 60, 60);
+        doc.text(degLine, ML, y);
+        y += 4;
+      }
+      y += 2;
+    });
+  }
+
+  // Skills
+  if (p.skills && p.skills.length) {
+    y = pdfSection(doc, 'Keahlian', y);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(40, 40, 40);
+    y = pdfText(doc, p.skills.join('  •  '), ML, y, { maxW: CW });
+  }
+}
+
+// ==================== THEME 2: CORPORATE PROFESSIONAL ====================
+function drawCorporate(doc, p) {
+  // Header bar
+  doc.setFillColor(30, 58, 95);
+  doc.rect(0, 0, PW, 36, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.setTextColor(255, 255, 255);
+  doc.text(p.name || '', ML, 15);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(200, 215, 235);
+  const contact = buildContactLine(p);
+  if (contact) doc.text(contact, ML, 22, { maxWidth: CW });
+
+  let y = 46;
+
+  if (p.summary) {
+    y = pdfSection(doc, 'Ringkasan Profesional', y, [30, 58, 95]);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(40, 40, 40);
+    y = pdfText(doc, p.summary, ML, y, { maxW: CW }); y += 5;
+  }
+
+  if (p.experience && p.experience.length) {
+    y = pdfSection(doc, 'Pengalaman Kerja', y, [30, 58, 95]);
+    p.experience.forEach(e => {
+      // Left border accent
+      doc.setFillColor(30, 58, 95);
+      doc.rect(ML, y - 3, 2, 13, 'F');
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(20, 20, 20);
+      doc.text(e.position || '', ML + 5, y);
+      if (e.period) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100,100,100); doc.text(e.period, PW - MR, y, { align: 'right' }); }
+      y += 4.5;
+      if (e.company) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(30, 58, 95); doc.text(e.company, ML + 5, y); y += 4; }
+      if (e.description) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(55, 55, 55); y = pdfText(doc, e.description, ML + 5, y, { maxW: CW - 5 }); }
+      y += 5;
+    });
+  }
+
+  if (p.education && p.education.length) {
+    y = pdfSection(doc, 'Pendidikan', y, [30, 58, 95]);
+    p.education.forEach(e => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(20, 20, 20);
+      doc.text(e.school || '', ML, y);
+      if (e.year) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100,100,100); doc.text(e.year, PW - MR, y, { align: 'right' }); }
+      y += 4.5;
+      const deg = [e.degree, e.field].filter(Boolean).join(' - ');
+      if (deg) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60,60,60); doc.text(deg, ML, y); y += 4; }
+      y += 2;
+    });
+  }
+
+  if (p.skills && p.skills.length) {
+    y = pdfSection(doc, 'Keahlian', y, [30, 58, 95]);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(40, 40, 40);
+    y = pdfText(doc, p.skills.join('  |  '), ML, y, { maxW: CW });
+  }
+}
+
+// ==================== THEME 3: MODERN ATS ====================
+function drawModern(doc, p) {
+  const sideW = 65;
+  const mainX = sideW + 8;
+  const mainW = PW - mainX - MR;
+
+  // Sidebar background
+  doc.setFillColor(37, 99, 235);
+  doc.rect(0, 0, sideW, PH, 'F');
+
+  // Name on sidebar
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(255, 255, 255);
+  const nameLines = doc.splitTextToSize(p.name || '', sideW - 10);
+  doc.text(nameLines, 5, 20);
+
+  let sy = 20 + nameLines.length * 6 + 6;
+
+  // Sidebar divider
+  doc.setDrawColor(255, 255, 255, 0.4);
+  doc.setLineWidth(0.3);
+  doc.line(5, sy, sideW - 5, sy);
+  sy += 6;
+
+  // Contact on sidebar
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(191, 219, 254);
+  doc.text('KONTAK', 5, sy); sy += 4;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+  if (p.phone) { const ls = doc.splitTextToSize(p.phone, sideW - 10); doc.text(ls, 5, sy); sy += ls.length * 3.5 + 2; }
+  if (p.email) { const ls = doc.splitTextToSize(p.email, sideW - 10); doc.text(ls, 5, sy); sy += ls.length * 3.5 + 2; }
+  if (p.address) { const ls = doc.splitTextToSize(p.address, sideW - 10); doc.text(ls, 5, sy); sy += ls.length * 3.5 + 2; }
+  if (p.portfolio) { const ls = doc.splitTextToSize(p.portfolio, sideW - 10); doc.text(ls, 5, sy); sy += ls.length * 3.5 + 2; }
+  sy += 4;
+
+  // Skills on sidebar
+  if (p.skills && p.skills.length) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(191, 219, 254);
+    doc.text('KEAHLIAN', 5, sy); sy += 5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+    p.skills.forEach(s => {
+      const ls = doc.splitTextToSize('• ' + s, sideW - 10);
+      doc.text(ls, 5, sy); sy += ls.length * 3.8 + 1;
+    });
+  }
+
+  // Main content
+  let y = 18;
+
+  if (p.summary) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(37, 99, 235);
+    doc.text('RINGKASAN PROFESIONAL', mainX, y); y += 1.5;
+    doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.4); doc.line(mainX, y, PW - MR, y); y += 4;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(40, 40, 40);
+    y = pdfText(doc, p.summary, mainX, y, { maxW: mainW }); y += 5;
+  }
+
+  if (p.experience && p.experience.length) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(37, 99, 235);
+    doc.text('PENGALAMAN KERJA', mainX, y); y += 1.5;
+    doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.4); doc.line(mainX, y, PW - MR, y); y += 4;
+    p.experience.forEach(e => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(20, 20, 20); doc.text(e.position || '', mainX, y);
+      if (e.period) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100,100,100); doc.text(e.period, PW - MR, y, { align: 'right' }); }
+      y += 4.5;
+      if (e.company) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(37, 99, 235); doc.text(e.company, mainX, y); y += 4; }
+      if (e.description) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(55, 55, 55); y = pdfText(doc, e.description, mainX, y, { maxW: mainW }); }
+      y += 4;
+    });
+  }
+
+  if (p.education && p.education.length) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(37, 99, 235);
+    doc.text('PENDIDIKAN', mainX, y); y += 1.5;
+    doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.4); doc.line(mainX, y, PW - MR, y); y += 4;
+    p.education.forEach(e => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(20, 20, 20); doc.text(e.school || '', mainX, y);
+      if (e.year) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100,100,100); doc.text(e.year, PW - MR, y, { align: 'right' }); }
+      y += 4.5;
+      const deg = [e.degree, e.field].filter(Boolean).join(' - ');
+      if (deg) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60,60,60); doc.text(deg, mainX, y); y += 4; }
+      y += 2;
+    });
+  }
+}
+
+// ==================== THEME 4: SIMPLE ELEGANT ====================
+function drawElegant(doc, p) {
+  let y = 24;
+
+  // Gold top bar
+  doc.setFillColor(200, 169, 110);
+  doc.rect(ML, y - 8, CW, 0.5, 'F');
+
+  // Name centered
+  doc.setFont('times', 'bold');
+  doc.setFontSize(22);
+  doc.setTextColor(26, 26, 26);
+  doc.text(p.name || '', PW / 2, y, { align: 'center' });
+  y += 7;
+
+  // Gold bottom bar under name
+  doc.setFillColor(200, 169, 110);
+  doc.rect(ML, y, CW, 0.5, 'F');
+  y += 5;
+
+  // Contact centered
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 80, 30);
+  const contact = buildContactLine(p);
+  if (contact) { doc.text(contact, PW / 2, y, { align: 'center', maxWidth: CW }); y += 6; }
+
+  // Summary
+  if (p.summary) {
+    doc.setFont('times', 'bold'); doc.setFontSize(9); doc.setTextColor(139, 105, 20);
+    doc.text('PROFIL PROFESIONAL', ML, y); y += 2;
+    doc.setFillColor(200, 169, 110); doc.rect(ML, y, CW, 0.3, 'F'); y += 5;
+    doc.setFont('times', 'normal'); doc.setFontSize(9.5); doc.setTextColor(40, 35, 20);
+    y = pdfText(doc, p.summary, ML, y, { maxW: CW }); y += 6;
+  }
+
+  if (p.experience && p.experience.length) {
+    doc.setFont('times', 'bold'); doc.setFontSize(9); doc.setTextColor(139, 105, 20);
+    doc.text('PENGALAMAN KERJA', ML, y); y += 2;
+    doc.setFillColor(200, 169, 110); doc.rect(ML, y, CW, 0.3, 'F'); y += 5;
+    p.experience.forEach(e => {
+      doc.setFont('times', 'bold'); doc.setFontSize(10); doc.setTextColor(26, 26, 26); doc.text(e.position || '', ML, y);
+      if (e.period) { doc.setFont('times', 'italic'); doc.setFontSize(8.5); doc.setTextColor(139, 105, 20); doc.text(e.period, PW - MR, y, { align: 'right' }); }
+      y += 4.5;
+      if (e.company) { doc.setFont('times', 'italic'); doc.setFontSize(9.5); doc.setTextColor(100, 80, 30); doc.text(e.company, ML, y); y += 4.5; }
+      if (e.description) { doc.setFont('times', 'normal'); doc.setFontSize(9); doc.setTextColor(50, 45, 30); y = pdfText(doc, e.description, ML, y, { maxW: CW }); }
+      y += 4;
+    });
+  }
+
+  if (p.education && p.education.length) {
+    doc.setFont('times', 'bold'); doc.setFontSize(9); doc.setTextColor(139, 105, 20);
+    doc.text('PENDIDIKAN', ML, y); y += 2;
+    doc.setFillColor(200, 169, 110); doc.rect(ML, y, CW, 0.3, 'F'); y += 5;
+    p.education.forEach(e => {
+      doc.setFont('times', 'bold'); doc.setFontSize(10); doc.setTextColor(26, 26, 26); doc.text(e.school || '', ML, y);
+      if (e.year) { doc.setFont('times', 'italic'); doc.setFontSize(8.5); doc.setTextColor(139, 105, 20); doc.text(e.year, PW - MR, y, { align: 'right' }); }
+      y += 4.5;
+      const deg = [e.degree, e.field].filter(Boolean).join(' – ');
+      if (deg) { doc.setFont('times', 'normal'); doc.setFontSize(9.5); doc.setTextColor(60, 55, 40); doc.text(deg, ML, y); y += 4.5; }
+      y += 1;
+    });
+  }
+
+  if (p.skills && p.skills.length) {
+    doc.setFont('times', 'bold'); doc.setFontSize(9); doc.setTextColor(139, 105, 20);
+    doc.text('KEAHLIAN', ML, y); y += 2;
+    doc.setFillColor(200, 169, 110); doc.rect(ML, y, CW, 0.3, 'F'); y += 5;
+    doc.setFont('times', 'normal'); doc.setFontSize(9.5); doc.setTextColor(40, 35, 20);
+    y = pdfText(doc, p.skills.join(',  '), ML, y, { maxW: CW });
+  }
+}
+
+// ==================== INSTALL MODAL ====================
+function openInstallModal() {
+  const isHTTPS = location.protocol === 'https:' || location.hostname === 'localhost';
+  const isFile = location.protocol === 'file:';
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isSafari = /safari/i.test(navigator.userAgent) && !/chrome/i.test(navigator.userAgent);
+
+  const statusBox = document.getElementById('install-status-box');
+  const statusText = document.getElementById('install-status-text');
+  const httpsNotice = document.getElementById('https-notice');
+  const guideBox = document.getElementById('install-guide');
+  const guideSteps = document.getElementById('install-guide-steps');
+  const btn = document.getElementById('install-btn');
+  const btnText = document.getElementById('install-btn-text');
+
+  httpsNotice.style.display = 'none';
+  guideBox.style.display = 'none';
+  btn.disabled = false;
+  btn.style.opacity = '1';
+
+  if (deferredPrompt) {
+    statusBox.style.cssText = 'background:#F0FDF4;border:1.5px solid #86EFAC;border-radius:10px;padding:14px;margin-bottom:14px;';
+    statusText.innerHTML = '<strong style="color:#16A34A">✅ Siap Install!</strong><br>Klik tombol di bawah untuk install sebagai aplikasi penuh.';
+    btnText.textContent = 'Install Sebagai Aplikasi';
+
+  } else if (isFile || !isHTTPS) {
+    statusBox.style.cssText = 'background:#FEF2F2;border:1.5px solid #FECACA;border-radius:10px;padding:14px;margin-bottom:14px;';
+    statusText.innerHTML = '<strong style="color:#DC2626">❌ Perlu HTTPS (GitHub Pages)</strong><br>File dibuka lokal. Upload ke GitHub Pages → bisa install sebagai aplikasi.';
+    httpsNotice.style.display = 'block';
+    btn.disabled = true;
+    btn.style.opacity = '0.4';
+    btnText.textContent = 'Perlu GitHub Pages';
+
+  } else if (isIOS && isSafari) {
+    statusBox.style.cssText = 'background:#EFF6FF;border:1.5px solid #93C5FD;border-radius:10px;padding:14px;margin-bottom:14px;';
+    statusText.innerHTML = '<strong style="color:#1D4ED8">📱 Install di iOS</strong><br>Ikuti langkah berikut di Safari:';
+    guideSteps.innerHTML = '1. Ketuk ikon <strong>Share</strong> (kotak+panah) di toolbar bawah<br>2. Pilih <strong>"Add to Home Screen"</strong><br>3. Ketuk <strong>"Add"</strong>';
+    guideBox.style.display = 'block';
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+    btnText.textContent = 'Ikuti Langkah di Atas';
+
+  } else if (isHTTPS && swRegistered) {
+    statusBox.style.cssText = 'background:#FFFBEB;border:1.5px solid #FCD34D;border-radius:10px;padding:14px;margin-bottom:14px;';
+    statusText.innerHTML = '<strong style="color:#D97706">⏳ Menunggu Chrome</strong><br>HTTPS + Service Worker aktif. Chrome akan munculkan prompt install sebentar lagi.';
+    guideSteps.innerHTML = 'Atau manual: ketuk <strong>⋮</strong> → <strong>"Install app"</strong>';
+    guideBox.style.display = 'block';
+    btnText.textContent = 'Coba Install';
+
+  } else {
+    statusBox.style.cssText = 'background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:14px;';
+    statusText.innerHTML = '<strong>Mempersiapkan PWA...</strong><br>Buka via GitHub Pages lalu refresh sekali.';
+    btnText.textContent = 'Refresh Halaman';
+  }
+
+  document.getElementById('install-modal').classList.add('open');
+}
+
+async function triggerInstall() {
+  if (deferredPrompt) {
+    try {
+      await deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      closeModal('install-modal');
+      if (outcome === 'accepted') showToast('Aplikasi berhasil diinstall!');
+    } catch(err) {
+      showToast('Error: ' + err.message);
+    }
+  } else {
+    showToast('Ketuk ⋮ → "Install app" di Chrome', 3000);
+    closeModal('install-modal');
+  }
+}
+
+// ==================== INIT ====================
+async function init() {
+  loadProfile();
+  await setupManifest();
+  checkProfileComplete();
+
+  const savedTheme = localStorage.getItem('ats_theme');
+  if (savedTheme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.getElementById('dark-toggle').classList.add('on');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
